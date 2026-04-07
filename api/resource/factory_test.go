@@ -593,8 +593,8 @@ items:
 `),
 			exp: expected{
 				out: []string{
-					`{"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "winnie"}}`,
-					`{"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "winnie"}}`,
+					"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: winnie",
+					"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: winnie",
 				},
 			},
 		},
@@ -623,10 +623,9 @@ items:
 `),
 			exp: expected{
 				out: []string{
-					`{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "deployment-a"}, ` +
-						`"spec": {"template": {"spec": {"hostAliases": [{"hostnames": ["a.example.com"], "ip": "8.8.8.8"}]}}}}`,
-					`{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "deployment-b"}, ` +
-						`"spec": {"template": {"spec": {"hostAliases": [{"hostnames": ["a.example.com"], "ip": "8.8.8.8"}]}}}}`},
+					"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: deployment-a\nspec:\n  template:\n    spec:\n      hostAliases:\n      - hostnames:\n        - a.example.com\n        ip: 8.8.8.8",
+					"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: deployment-b\nspec:\n  template:\n    spec:\n      hostAliases:\n      - hostnames:\n        - a.example.com\n        ip: 8.8.8.8",
+				},
 			},
 		},
 		"simpleAnchor": {
@@ -721,9 +720,9 @@ metadata:
 			expected: []byte(`apiVersion: v1
 kind: ConfigMap
 metadata:
+  name: winnie
   annotations:
     config.kubernetes.io/local-config: "false"
-  name: winnie
 `),
 		},
 		"localConfigMultiInput": {

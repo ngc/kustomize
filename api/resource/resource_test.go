@@ -640,12 +640,12 @@ data:
 	bytes, err := resource.AsYAML()
 	require.NoError(t, err)
 	assert.Equal(t, `apiVersion: v1
-data:
-  fruit: pear
-  spaceship: enterprise
 kind: BlahBlah
 metadata:
   name: clown
+data:
+  fruit: pear
+  spaceship: enterprise
 `, string(bytes))
 }
 
@@ -1045,11 +1045,11 @@ metadata:
 			expected: `apiVersion: apps/v1
 kind: Secret
 metadata:
-  annotations:
-    internal.config.kubernetes.io/previousKinds: Secret
-    internal.config.kubernetes.io/previousNames: oldName
-    internal.config.kubernetes.io/previousNamespaces: default
   name: newName
+  annotations:
+    internal.config.kubernetes.io/previousNames: 'oldName'
+    internal.config.kubernetes.io/previousNamespaces: 'default'
+    internal.config.kubernetes.io/previousKinds: 'Secret'
 `,
 		},
 
@@ -1300,12 +1300,12 @@ spec:
         some-label: some-value
     spec:
       containers:
-      - env:
-        %s
+      - name: nginx
         image: nginx:latest
-        name: nginx
-      - image: anotherimage
-        name: anothercontainer
+        env:
+        %s
+      - name: anothercontainer
+        image: anotherimage
 `
 	if reversed {
 		return fmt.Sprintf(pattern, kind, `- name: SOMEENV
@@ -1337,10 +1337,10 @@ spec:
         some-label: some-value
     spec:
       containers:
-      - env:
+      - name: nginx
+        env:
         - name: SOMEENV
           value: SOMEVALUE
-        name: nginx
 `
 	}
 	return fmt.Sprintf(`apiVersion: apps/v1
@@ -1355,8 +1355,8 @@ spec:
         some-label: some-value
     spec:
       containers:
-      - image: %s
-        name: nginx
+      - name: nginx
+        image: %s
 `, imagename)
 }
 

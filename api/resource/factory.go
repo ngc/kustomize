@@ -4,7 +4,6 @@
 package resource
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -184,6 +183,10 @@ func (rf *Factory) RNodesFromBytes(b []byte) ([]*yaml.RNode, error) {
 // inlineAnyEmbeddedLists scans the RNode slice for nodes named FooList.
 // Such nodes are expected to be lists of resources, each of type Foo.
 // These lists are replaced in the result by their inlined resources.
+//
+// Items are extracted directly from the yaml.Node tree to preserve the
+// original YAML key ordering. Previous versions round-tripped through
+// Go maps (n0.Map()) which lost key order.
 func (rf *Factory) inlineAnyEmbeddedLists(
 	nodes []*yaml.RNode) (result []*yaml.RNode, err error) {
 	var n0 *yaml.RNode
@@ -194,59 +197,35 @@ func (rf *Factory) inlineAnyEmbeddedLists(
 			result = append(result, n0)
 			continue
 		}
-		// Convert a FooList into a slice of Foo.
-		var m map[string]interface{}
-		m, err = n0.Map()
+		// Look up the "items" field directly in the yaml.Node tree.
+		itemsNode, err := n0.Pipe(yaml.Lookup("items"))
 		if err != nil {
 			return nil, fmt.Errorf("trouble expanding list of %s; %w", kind, err)
 		}
-		items, ok := m["items"]
-		if !ok {
-			// Items field is not present.
-			// This is not a collections resource.
-			// read more https://kubernetes.io/docs/reference/using-api/api-concepts/#collections
-			result = append(result, n0)
+		if itemsNode == nil || itemsNode.IsNilOrEmpty() {
+			if itemsNode == nil {
+				// Items field is not present.
+				// This is not a collections resource.
+				// read more https://kubernetes.io/docs/reference/using-api/api-concepts/#collections
+				result = append(result, n0)
+			}
+			// else: empty list — skip
 			continue
 		}
-		slice, ok := items.([]interface{})
-		if !ok {
-			if items == nil {
-				// an empty list
-				continue
-			}
+		yNode := itemsNode.YNode()
+		if yNode.Kind != yaml.SequenceNode {
 			return nil, fmt.Errorf(
-				"expected array in %s/items, but found %T", kind, items)
+				"expected sequence in %s/items, but found kind %d", kind, yNode.Kind)
 		}
-		innerNodes, err := rf.convertObjectSliceToNodeSlice(slice)
-		if err != nil {
-			return nil, err
+		for _, itemNode := range yNode.Content {
+			item := yaml.NewRNode(itemNode)
+			if err := item.DeAnchor(); err != nil {
+				return nil, fmt.Errorf("trouble resolving anchors in %s item; %w", kind, err)
+			}
+			nodes = append(nodes, item)
 		}
-		nodes = append(nodes, innerNodes...)
 	}
 	return result, nil
-}
-
-// convertObjectSlice converts a list of objects to a list of RNode.
-func (rf *Factory) convertObjectSliceToNodeSlice(
-	objects []interface{}) (result []*yaml.RNode, err error) {
-	var bytes []byte
-	var nodes []*yaml.RNode
-	for _, obj := range objects {
-		bytes, err = json.Marshal(obj)
-		if err != nil {
-			return
-		}
-		nodes, err = kio.FromBytes(bytes)
-		if err != nil {
-			return
-		}
-		nodes, err = rf.dropBadNodes(nodes)
-		if err != nil {
-			return
-		}
-		result = append(result, nodes...)
-	}
-	return
 }
 
 // dropBadNodes may drop some nodes from its input argument.

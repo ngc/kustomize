@@ -379,12 +379,24 @@ func (r *Resource) String() string {
 
 // AsYAML returns the resource in Yaml form.
 // Easier to read than JSON.
+//
+// This encodes the underlying yaml.Node tree directly, which preserves
+// the original key ordering from the input YAML. Previous versions
+// round-tripped through JSON (MarshalJSON → JSONToYAML), which lost
+// map key order because Go's map iteration order is non-deterministic.
+// See https://github.com/kubernetes-sigs/kustomize/issues/4292
 func (r *Resource) AsYAML() ([]byte, error) {
-	json, err := r.MarshalJSON()
+	// Copy and resolve YAML anchors/aliases so the output is
+	// self-contained without anchor references.
+	copy := r.RNode.Copy()
+	if err := copy.DeAnchor(); err != nil {
+		return nil, err
+	}
+	s, err := copy.String()
 	if err != nil {
 		return nil, err
 	}
-	return yaml.JSONToYAML(json)
+	return []byte(s), nil
 }
 
 // MustYaml returns YAML or panics.
